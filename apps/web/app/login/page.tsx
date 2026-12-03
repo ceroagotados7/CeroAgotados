@@ -6,7 +6,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/components/ui";
+import { guardarCorreoPendiente } from "@/lib/correo-pendiente";
 import { clearMe, fetchMe } from "@/lib/me";
+import { faltaConfirmarCorreo, mensajeDeAuth } from "@/lib/password";
 import { createClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
@@ -25,8 +27,15 @@ export default function LoginPage() {
     setError(null);
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) {
+      // Cuenta creada pero sin confirmar el correo: no es una clave mala, y la
+      // salida es reenviar el enlace, no adivinar otra contraseña.
+      if (faltaConfirmarCorreo(error)) {
+        guardarCorreoPendiente(email, false);
+        router.push("/registro/revisa-tu-correo");
+        return;
+      }
       setLoading(false);
-      setError("Credenciales inválidas. Verifica el correo y la contraseña.");
+      setError(mensajeDeAuth(error, "Credenciales inválidas. Verifica el correo y la contraseña."));
       return;
     }
     // El rol vive en la credencial: la app te lleva a TU interfaz
@@ -111,7 +120,9 @@ export default function LoginPage() {
             </button>
           </div>
           <div className="mb-4 text-right">
-            <a className="cursor-pointer text-[12.5px] font-semibold text-primary">¿Olvidaste tu contraseña?</a>
+            <Link href="/recuperar" className="text-[12.5px] font-semibold text-primary">
+              ¿Olvidaste tu contraseña?
+            </Link>
           </div>
 
           {error && <p className="mb-3 text-sm text-danger">{error}</p>}

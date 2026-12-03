@@ -7,6 +7,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui";
 import { api, ApiCallError } from "@/lib/api";
+import { guardarCorreoPendiente } from "@/lib/correo-pendiente";
 import { createClient } from "@/lib/supabase/client";
 
 const ERRORES: Record<string, string> = {
@@ -60,7 +61,7 @@ export default function RegistroPage() {
     }
     setLoading(true);
     try {
-      await api.post(`/onboarding/${tipo}`, {
+      const alta = await api.post<{ requiere_confirmacion?: boolean }>(`/onboarding/${tipo}`, {
         razon_social: razonSocial,
         nit: nit || null,
         ciudad: ciudad || null,
@@ -69,7 +70,13 @@ export default function RegistroPage() {
         email,
         password,
       });
-      // Alta OK → iniciar sesión automáticamente y entrar al panel del rol.
+      // Con verificación de correo la cuenta no entra hasta abrir el enlace.
+      if (alta.requiere_confirmacion) {
+        guardarCorreoPendiente(email, true);
+        router.push("/registro/revisa-tu-correo");
+        return;
+      }
+      // Sin verificación (entorno local) → entra de una vez al panel del rol.
       const { error: loginErr } = await supabase.auth.signInWithPassword({ email, password });
       if (loginErr) {
         router.push("/login");

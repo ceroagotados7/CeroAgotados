@@ -126,6 +126,12 @@ export function FormCambiarContrasena({ volverA }: { volverA: string }) {
         </Button>
       </Card>
 
+      <p className="mt-4 text-center text-[13px] text-muted">
+        ¿No recuerdas la actual?{" "}
+        <Link href="/recuperar" className="font-semibold text-primary">
+          Recupérala por correo
+        </Link>
+      </p>
     </form>
   );
 }

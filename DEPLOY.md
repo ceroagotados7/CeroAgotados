@@ -46,7 +46,20 @@ gcloud run deploy cero-agotados-api \
 
 ## 3. Supabase (Auth)
 
-- **Authentication → URL Configuration:** Site URL = `https://ceroagotados.com`; Redirect URLs += `https://ceroagotados.com/**`.
+- **Authentication → URL Configuration:** Site URL = `https://www.ceroagotados.com` (es la base de los enlaces de los correos; en DEV, `http://localhost:3000`).
+
+### Correos (desde 2026-12-02)
+
+Hay dos caminos, los dos salen por **Resend** con el dominio `ceroagotados.com` (remitente `no-reply@ceroagotados.com`):
+
+- **Correos de cuenta** (confirmar el correo al registrarse, recuperar la contraseña, aviso de "tu contraseña cambió"): los envía **Supabase Auth por SMTP**. El SMTP se configura desde Resend → Settings → Integrations → Supabase (no hay que copiar llaves a mano).
+  - ⚠️ La integración de Resend atiende **un solo proyecto de Supabase a la vez**: al desconectarla ("Revoke access") Supabase **borra el SMTP** de ese proyecto y vuelve a su correo de fábrica. Queda conectada a **producción**; DEV usa el correo de fábrica (solo entrega a miembros de la organización).
+  - Sin SMTP propio Supabase **no deja editar plantillas**.
+  - Plantillas en `supabase/templates/` (se pegan desde el `<div>`, sin el comentario inicial). Los enlaces van a `/auth/confirm?token_hash=…&type=email|recovery`, que valida el token al tocar un botón: sirven en cualquier dispositivo y un antispam que abra el enlace no lo gasta.
+  - Ajustes de Auth: *Confirm email* activo, contraseña mínima de 8, enlaces que vencen en 1 hora (un solo ajuste para todos).
+  - `VERIFICAR_CORREO=true` en Cloud Run hace que la API cree las cuentas **sin confirmar** y pida el correo de confirmación. Sin esa variable (local, pruebas) las cuentas nacen confirmadas y no se envía nada.
+- **Avisos de la plataforma** (solicitudes de producto): los envía la API con la API HTTP de Resend (`app/correo.py`). Necesita `RESEND_API_KEY` en Cloud Run (llave "Sending access" limitada al dominio). Sin llave no falla nada: simplemente no se envía.
+- Crear una llave en Resend pide un **código de verificación por correo** a la cuenta dueña.
 - **Backups:** GitHub Action `backup-diario` (07:00 UTC) exporta todas las tablas + usuarios de Auth como artifact privado (30 días). El schema vive en `supabase/migrations/`. Al pasar a datos reales con volumen: subir a **Pro** (backups gestionados).
 
 ## 4. DNS (Namecheap → Advanced DNS)

@@ -24,3 +24,6 @@ RegistroProveedorRequest = RegistroOrganizacionRequest
 class RegistroProveedorResult(BaseModel):
     user_id: str
     organizacion_id: str
+    # true = la cuenta no puede iniciar sesión hasta confirmar el correo: la
+    # interfaz muestra "Revisa tu correo" en vez de entrar al panel.
+    requiere_confirmacion: bool = False

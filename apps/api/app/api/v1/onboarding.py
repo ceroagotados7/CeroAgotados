@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException, status
 from postgrest.exceptions import APIError
 
+from app.config import settings
 from app.deps import SupabaseDep
 from app.schemas.common import ApiResponse
 from app.schemas.onboarding import RegistroProveedorRequest, RegistroProveedorResult
@@ -32,16 +33,24 @@ def registrar_farmacia(
 def _registrar_organizacion(
     payload: RegistroProveedorRequest, db, tipo: str
 ) -> ApiResponse[RegistroProveedorResult]:
-    """Crea el usuario (auto-confirmado, sin verificación de email por ahora),
-    su organización del `tipo` dado y la membresía. Usa service role.
+    """Crea el usuario, su organización del `tipo` dado y la membresía. Usa
+    service role.
+
+    Con `verificar_correo` encendido el usuario nace SIN confirmar y se le envía
+    el enlace de confirmación: no puede iniciar sesión hasta abrirlo. Apagado
+    (local y pruebas), nace confirmado como antes.
     """
-    # 1) Usuario de Auth, auto-confirmado (sin verificación de email por ahora).
+    confirmar = settings.verificar_correo
+
+    # 1) Usuario de Auth. Se crea con la API de administración (y no con el
+    #    registro público) porque esta sí dice con claridad cuándo el correo ya
+    #    existe; el registro público lo disimula para no revelar cuentas.
     try:
         res = db.auth.admin.create_user(
             {
                 "email": payload.email,
                 "password": payload.password,
-                "email_confirm": True,
+                "email_confirm": not confirmar,
                 "user_metadata": {"nombre": payload.nombre},
             }
         )
@@ -97,4 +106,17 @@ def _registrar_organizacion(
         {"organizacion_id": org_id, "actor_id": user_id, "tipo": "registrada", "payload": {}}
     ).execute()
 
-    return ApiResponse(data=RegistroProveedorResult(user_id=user_id, organizacion_id=org_id))
+    # 4) Enlace de confirmación. Va al final: si algo de lo anterior falla, no
+    #    queda un correo enviado a una cuenta que se revirtió. Si el envío falla
+    #    la cuenta ya existe y la pantalla "Revisa tu correo" permite reenviarlo.
+    if confirmar:
+        try:
+            db.auth.resend({"type": "signup", "email": payload.email})
+        except Exception:  # noqa: BLE001 — el reenvío desde la interfaz lo cubre
+            pass
+
+    return ApiResponse(
+        data=RegistroProveedorResult(
+            user_id=user_id, organizacion_id=org_id, requiere_confirmacion=confirmar
+        )
+    )
