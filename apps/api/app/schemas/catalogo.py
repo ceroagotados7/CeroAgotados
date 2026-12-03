@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel
 
 
@@ -18,6 +20,23 @@ class ProductoMaestro(BaseModel):
     # NOTA: este schema se sirve a proveedores. Nunca agregar aquí datos de
     # ofertas de otras organizaciones (p. ej. precio mínimo de mercado):
     # sería una fuga competitiva y un ancla de precios entre proveedores.
+
+
+class Combinacion(BaseModel):
+    """Un chip de la búsqueda: el principio activo solo o una de sus combinaciones.
+
+    Para pedir los productos del chip se reenvía `modo` o `principio` (el que
+    venga) al mismo endpoint de búsqueda.
+    """
+
+    # Identificador estable del chip dentro de una búsqueda.
+    clave: str
+    # "Solo", "+ Valsartán", "Todas las combinaciones".
+    etiqueta: str
+    total: int
+    modo: Literal["solo", "combinados"] | None = None
+    # Principio activo exacto de la combinación ("Amlodipino + Valsartán").
+    principio: str | None = None
 
 
 class CatalogoFacetas(BaseModel):

@@ -5,16 +5,18 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import { BannerVerificacion } from "@/components/banner-verificacion";
+import { ChipsCombinaciones } from "@/components/chips-combinaciones";
 import { IdentidadProducto } from "@/components/producto-identidad";
 import { ScrollInfinito } from "@/components/scroll-infinito";
 import { AppBar } from "@/components/shell";
 import { Card, Chip, EmptyState, SearchBar, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
 import { cartTotal, useCart } from "@/lib/cart";
+import { paramsDeCombinacion } from "@/lib/combinaciones";
 import { cop } from "@/lib/format";
 import { tituloProducto } from "@/lib/producto";
 import { useMe } from "@/lib/me";
-import type { PedidoFarmacia, ProductoBusqueda } from "@/lib/types";
+import type { Combinacion, PedidoFarmacia, ProductoBusqueda } from "@/lib/types";
 
 type Recompra = { producto_id: string; nombre: string; veces: number };
 
@@ -30,20 +32,51 @@ export default function BuscarPage() {
   const [hayMas, setHayMas] = useState(false);
   const [cargandoMas, setCargandoMas] = useState(false);
   const [recompra, setRecompra] = useState<Recompra[]>([]);
+  // Chips "Solo / + Valsartán / …": separan el principio activo de sus combinaciones.
+  const [chips, setChips] = useState<Combinacion[]>([]);
+  const [chip, setChip] = useState<Combinacion | null>(null);
 
-  // Cambiar la búsqueda reinicia la paginación del scroll infinito.
+  // Cambiar la búsqueda reinicia la paginación del scroll infinito y los chips:
+  // los de "amlodipino" no significan nada para "losartán".
   useEffect(() => {
     setPagina(0);
     setCargandoMas(false);
+    setChip(null);
+    setChips([]);
+  }, [q]);
+
+  // Chips de la búsqueda. Van aparte de la lista y en paralelo: sin chip
+  // elegido la lista ya pide `modo=auto`, que equivale al chip "Solo".
+  useEffect(() => {
+    if (!q.trim()) return;
+    let active = true;
+    const t = setTimeout(() => {
+      api
+        .get<Combinacion[]>(`/farmacia/buscar/combinaciones?q=${encodeURIComponent(q)}`)
+        .then((data) => {
+          if (active) setChips(data);
+        })
+        .catch(() => {
+          if (active) setChips([]);
+        });
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(t);
+    };
   }, [q]);
 
   useEffect(() => {
     let active = true;
     const t = setTimeout(async () => {
+      const params = new URLSearchParams({
+        q,
+        limit: String(PAGINA),
+        offset: String(pagina * PAGINA),
+        ...paramsDeCombinacion(chip),
+      });
       try {
-        const data = await api.get<ProductoBusqueda[]>(
-          `/farmacia/buscar?q=${encodeURIComponent(q)}&limit=${PAGINA}&offset=${pagina * PAGINA}`,
-        );
+        const data = await api.get<ProductoBusqueda[]>(`/farmacia/buscar?${params}`);
         if (!active) return;
         // Una página llena sugiere que hay más (el backend no da el total).
         setHayMas(data.length === PAGINA);
@@ -58,7 +91,16 @@ export default function BuscarPage() {
       active = false;
       clearTimeout(t);
     };
-  }, [q, pagina]);
+  }, [q, pagina, chip]);
+
+  function elegirChip(c: Combinacion) {
+    // Otra lista: vuelve a la primera página y muestra el indicador de carga.
+    setPagina(0);
+    setCargandoMas(false);
+    setProductos(null);
+    setCategoria(null);
+    setChip(c);
+  }
 
   // "Vuelve a pedir" (f1): lo que esta farmacia ya pidió antes, 1 toque para recomprar.
   useEffect(() => {
@@ -142,6 +184,9 @@ export default function BuscarPage() {
             </Card>
           </Link>
         )}
+
+        {/* Principio activo solo vs. sus combinaciones (pedido del equipo). */}
+        <ChipsCombinaciones chips={chips} elegido={chip} onElegir={elegirChip} className="mb-2" />
 
         {/* Categorías (f1). Solo las que tienen oferta real. */}
         {categorias.length > 1 && (

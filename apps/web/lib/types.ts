@@ -19,6 +19,17 @@ export type ProductoMaestro = {
   condicion_venta?: string | null;
 };
 
+/** Chip de la búsqueda: el principio activo solo o una de sus combinaciones. */
+export type Combinacion = {
+  clave: string;
+  /** "Solo", "+ Valsartán", "Todas las combinaciones". */
+  etiqueta: string;
+  total: number;
+  modo?: "solo" | "combinados" | null;
+  /** Principio activo exacto de la combinación. */
+  principio?: string | null;
+};
+
 /** Valores disponibles para los filtros del catálogo maestro. */
 export type CatalogoFacetas = {
   categorias: string[];

@@ -6,8 +6,10 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, HTTPException, Query, status
 from postgrest.exceptions import APIError
 
+from app.busqueda import Modo, armar_combinaciones
 from app.deps import CurrentUserId, PharmacyOrgId, SupabaseDep
-from app.schemas.catalogo import ProductoMaestro
+from app.empate import ordenar_por_precio
+from app.schemas.catalogo import Combinacion, ProductoMaestro
 from app.schemas.common import ApiResponse
 from app.schemas.farmacia import (
     CompararResult,
@@ -73,23 +75,12 @@ def _proveedores_al_aire(db) -> list[str]:
 # Búsqueda y comparación (f1, f2) — SIN identidad del proveedor
 # --------------------------------------------------------------------------- #
 
-@router.get("/buscar")
-def buscar_productos(
-    org_id: PharmacyOrgId,
-    db: SupabaseDep,
-    q: Annotated[
-        str | None, Query(description="Texto libre: marca, principio activo o laboratorio")
-    ] = None,
-    categoria: Annotated[str | None, Query(description="Grupo farmacológico")] = None,
-    forma_farmaceutica: Annotated[str | None, Query()] = None,
-    limit: Annotated[int, Query(ge=1, le=100)] = 30,
-    offset: Annotated[int, Query(ge=0)] = 0,
-) -> ApiResponse[list[ProductoBusqueda]]:
-    """Productos del maestro que tienen ofertas activas con stock, con el número
-    de opciones y el precio "desde" (f1). Nunca expone qué proveedores ofertan."""
+def _ofertas_disponibles(db) -> tuple[dict[str, int], dict[str, float]]:
+    """Por producto: cuántas ofertas activas con stock hay (de proveedores al
+    aire) y cuál es el precio más bajo. Es el universo que la farmacia puede ver."""
     al_aire = _proveedores_al_aire(db)
     if not al_aire:
-        return ApiResponse(data=[])
+        return {}, {}
     ofertas = (
         db.table("ofertas")
         .select("producto_maestro_id, precio")
@@ -107,16 +98,41 @@ def buscar_productos(
         conteo[pid] = conteo.get(pid, 0) + 1
         if pid not in minimo or precio < minimo[pid]:
             minimo[pid] = precio
+    return conteo, minimo
 
+
+@router.get("/buscar")
+def buscar_productos(
+    org_id: PharmacyOrgId,
+    db: SupabaseDep,
+    q: Annotated[
+        str | None,
+        Query(description="Texto libre: marca, principio activo, laboratorio, concentración o forma"),
+    ] = None,
+    categoria: Annotated[str | None, Query(description="Grupo farmacológico")] = None,
+    forma_farmaceutica: Annotated[str | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 30,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    modo: Annotated[
+        Modo,
+        Query(description="auto separa el principio activo solo de sus combinaciones"),
+    ] = "todo",
+    principio: Annotated[
+        str | None, Query(description="Principio activo exacto (chip de una combinación)")
+    ] = None,
+) -> ApiResponse[list[ProductoBusqueda]]:
+    """Productos del maestro que tienen ofertas activas con stock, con el número
+    de opciones y el precio "desde" (f1). Nunca expone qué proveedores ofertan."""
+    conteo, minimo = _ofertas_disponibles(db)
     if not conteo:
         return ApiResponse(data=[])
 
-    # Misma búsqueda que usa el proveedor: por marca, principio activo o
-    # laboratorio, tolerante a tildes y a errores de tecleo, ordenada por
-    # relevancia. `p_incluir` la restringe a lo que hoy tiene oferta con stock.
+    # Misma búsqueda que usa el proveedor: tolerante a tildes y a errores de
+    # tecleo, ordenada por relevancia y luego por concentración y forma.
+    # `p_incluir` la restringe a lo que hoy tiene oferta con stock.
     productos = (
         db.rpc(
-            "buscar_productos_maestro",
+            "buscar_catalogo",
             {
                 "p_q": (q or "").strip() or None,
                 "p_categoria": categoria,
@@ -125,6 +141,8 @@ def buscar_productos(
                 "p_limit": limit,
                 # Paginación para el scroll infinito de la búsqueda (f1).
                 "p_offset": offset,
+                "p_modo": modo,
+                "p_principio": principio,
             },
         ).execute()
     ).data or []
@@ -137,6 +155,38 @@ def buscar_productos(
     )
 
 
+@router.get("/buscar/combinaciones")
+def listar_combinaciones(
+    org_id: PharmacyOrgId,
+    db: SupabaseDep,
+    q: Annotated[str | None, Query(description="El mismo texto de la búsqueda")] = None,
+    categoria: Annotated[str | None, Query()] = None,
+    forma_farmaceutica: Annotated[str | None, Query()] = None,
+) -> ApiResponse[list[Combinacion]]:
+    """Chips de una búsqueda: el principio activo solo y cada combinación,
+    contando únicamente lo que hoy tiene oferta con stock.
+
+    Lista vacía cuando no hay nada que separar."""
+    texto = (q or "").strip()
+    if not texto:
+        return ApiResponse(data=[])
+    conteo, _ = _ofertas_disponibles(db)
+    if not conteo:
+        return ApiResponse(data=[])
+    filas = (
+        db.rpc(
+            "buscar_combinaciones",
+            {
+                "p_q": texto,
+                "p_categoria": categoria,
+                "p_forma": forma_farmaceutica,
+                "p_incluir": list(conteo.keys()),
+            },
+        ).execute()
+    ).data or []
+    return ApiResponse(data=armar_combinaciones(filas))
+
+
 @router.get("/comparar/{producto_id}")
 def comparar_producto(
     producto_id: str, org_id: PharmacyOrgId, db: SupabaseDep
@@ -144,6 +194,7 @@ def comparar_producto(
     """Opciones anónimas para un producto, ordenadas por precio (f2).
 
     Cada opción lleva un alias opaco ("Proveedor 3F2A") — jamás la razón social.
+    Los empates de precio se sortean por farmacia y por día.
     """
     prod = (
         db.table("producto_maestro")
@@ -164,12 +215,14 @@ def comparar_producto(
             .eq("activo", True)
             .gt("stock_disponible", 0)
             .in_("organizacion_id", al_aire)
-            .order("precio")
             .execute()
         ).data
         if al_aire
         else []
     ) or []
+    # De menor a mayor precio. Entre proveedores con el MISMO precio no hay
+    # privilegio: el orden se sortea por farmacia y por día (ver app/empate.py).
+    ofertas = ordenar_por_precio(ofertas, org_id, producto_id)
 
     precios = [float(o["precio"]) for o in ofertas]
     mejor = precios[0] if precios else None
@@ -179,10 +232,12 @@ def comparar_producto(
             proveedor_alias=_alias_proveedor(o["organizacion_id"]),
             precio=float(o["precio"]),
             stock_disponible=o["stock_disponible"],
-            es_mejor_precio=(i == 0),
+            # Todos los que empatan en el precio más bajo son "mejor precio":
+            # marcar solo al primero sería darle la ventaja que el sorteo evita.
+            es_mejor_precio=(float(o["precio"]) == mejor),
             diferencia_vs_mejor=round(float(o["precio"]) - (mejor or 0), 2),
         )
-        for i, o in enumerate(ofertas)
+        for o in ofertas
     ]
     return ApiResponse(
         data=CompararResult(

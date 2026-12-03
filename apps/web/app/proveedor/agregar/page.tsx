@@ -4,13 +4,15 @@ import { ArrowRight, Boxes, Check } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { ChipsCombinaciones } from "@/components/chips-combinaciones";
 import { InputMiles } from "@/components/input-miles";
 import { IdentidadProducto } from "@/components/producto-identidad";
 import { ScrollInfinito } from "@/components/scroll-infinito";
 import { BackBar } from "@/components/shell";
 import { Button, SearchBar, Spinner } from "@/components/ui";
 import { api, ApiCallError } from "@/lib/api";
-import type { CatalogoFacetas, ProductoMaestro } from "@/lib/types";
+import { paramsDeCombinacion } from "@/lib/combinaciones";
+import type { CatalogoFacetas, Combinacion, ProductoMaestro } from "@/lib/types";
 
 type Seleccion = Record<string, { precio: string; stock: string }>;
 
@@ -31,6 +33,9 @@ export default function AgregarPage() {
   const [sel, setSel] = useState<Seleccion>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Chips "Solo / + Valsartán / …": separan el principio activo de sus combinaciones.
+  const [chips, setChips] = useState<Combinacion[]>([]);
+  const [chip, setChip] = useState<Combinacion | null>(null);
 
   // El maestro tiene >24k productos: sin filtros la barra de búsqueda sola no basta.
   useEffect(() => {
@@ -40,10 +45,37 @@ export default function AgregarPage() {
       .catch(() => setFacetas(null));
   }, []);
 
-  // Cambiar de búsqueda o de filtro reinicia la paginación.
+  // Cambiar de búsqueda o de filtro reinicia la paginación y los chips.
   useEffect(() => {
     setPagina(0);
     setCargandoMas(false);
+    setChip(null);
+    setChips([]);
+  }, [q, forma, laboratorio, tipo]);
+
+  // Chips de la búsqueda, con los mismos filtros que la lista. Van en paralelo:
+  // sin chip elegido la lista ya pide `modo=auto`, que equivale al chip "Solo".
+  useEffect(() => {
+    if (!q.trim()) return;
+    let active = true;
+    const t = setTimeout(() => {
+      const params = new URLSearchParams({ q });
+      if (forma) params.set("forma_farmaceutica", forma);
+      if (laboratorio) params.set("laboratorio", laboratorio);
+      if (tipo) params.set("tipo", tipo);
+      api
+        .get<Combinacion[]>(`/catalogo/combinaciones?${params}`)
+        .then((data) => {
+          if (active) setChips(data);
+        })
+        .catch(() => {
+          if (active) setChips([]);
+        });
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(t);
+    };
   }, [q, forma, laboratorio, tipo]);
 
   useEffect(() => {
@@ -52,6 +84,7 @@ export default function AgregarPage() {
       const params = new URLSearchParams({
         limit: String(PAGINA),
         offset: String(pagina * PAGINA),
+        ...paramsDeCombinacion(chip),
       });
       if (q) params.set("q", q);
       if (forma) params.set("forma_farmaceutica", forma);
@@ -73,7 +106,16 @@ export default function AgregarPage() {
       active = false;
       clearTimeout(t);
     };
-  }, [q, forma, laboratorio, tipo, pagina]);
+  }, [q, forma, laboratorio, tipo, pagina, chip]);
+
+  function elegirChip(c: Combinacion) {
+    // Otra lista: vuelve a la primera página y muestra el indicador de carga.
+    // Lo ya marcado para ofertar (`sel`) se conserva.
+    setPagina(0);
+    setCargandoMas(false);
+    setResultados(null);
+    setChip(c);
+  }
 
   const filtrosActivos = [forma, laboratorio, tipo].filter(Boolean).length;
 
@@ -129,7 +171,7 @@ export default function AgregarPage() {
         <SearchBar
           value={q}
           onChange={setQ}
-          placeholder="Marca, principio activo o laboratorio…"
+          placeholder="Marca, principio activo, concentración…"
           className="mb-2"
           autoFocus
         />
@@ -184,6 +226,9 @@ export default function AgregarPage() {
             )}
           </div>
         )}
+
+        {/* Principio activo solo vs. sus combinaciones (pedido del equipo). */}
+        <ChipsCombinaciones chips={chips} elegido={chip} onElegir={elegirChip} className="mb-2" />
 
         <p className="mb-2 px-1 text-[12px] text-muted">
           Marca lo que vas a ofertar y define <b>precio y stock</b>.
