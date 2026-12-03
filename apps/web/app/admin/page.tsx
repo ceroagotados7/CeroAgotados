@@ -1,6 +1,14 @@
 "use client";
 
-import { ArrowDownRight, ArrowRight, ArrowUpRight, BarChart3, FlaskConical, TrendingUp } from "lucide-react";
+import {
+  ArrowDownRight,
+  ArrowRight,
+  ArrowUpRight,
+  BarChart3,
+  FlaskConical,
+  PackageSearch,
+  TrendingUp,
+} from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -87,6 +95,29 @@ export default function AdminHome() {
             {resumen && resumen.solicitudes_pendientes > 0 && (
               <span className="flex h-6 min-w-6 flex-none items-center justify-center rounded-full bg-danger px-1.5 text-[11px] font-bold text-white">
                 {resumen.solicitudes_pendientes}
+              </span>
+            )}
+            <ArrowRight size={16} className="flex-none text-muted" />
+          </Card>
+        </Link>
+
+        {/* Productos que las farmacias pidieron y nadie oferta */}
+        <Link href="/admin/solicitudes-producto">
+          <Card className="mb-3 flex items-center gap-3 p-3.5">
+            <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-primary-50 text-primary-700">
+              <PackageSearch size={19} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[13.5px] font-semibold leading-tight">Productos solicitados</p>
+              <p className="mt-0.5 text-[12px] text-muted">
+                {resumen && (resumen.solicitudes_producto_pendientes ?? 0) > 0
+                  ? `${resumen.solicitudes_producto_pendientes} sin atender`
+                  : "Lo que las farmacias no encontraron"}
+              </p>
+            </div>
+            {resumen && (resumen.solicitudes_producto_pendientes ?? 0) > 0 && (
+              <span className="flex h-6 min-w-6 flex-none items-center justify-center rounded-full bg-danger px-1.5 text-[11px] font-bold text-white">
+                {resumen.solicitudes_producto_pendientes}
               </span>
             )}
             <ArrowRight size={16} className="flex-none text-muted" />

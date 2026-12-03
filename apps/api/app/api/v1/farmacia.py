@@ -30,7 +30,7 @@ _PRODUCTO_COLS = (
     "laboratorio, categoria, tipo, via_administracion, condicion_venta"
 )
 _ITEM_PRODUCTO = "producto:producto_maestro!orden_items_producto_maestro_id_fkey(id, nombre, principio_activo, concentracion, forma_farmaceutica, presentacion, laboratorio, categoria)"
-_PEDIDO_SELECT = f"id, codigo, estado, total, proveedor_id, proveedor_alias, created_at, factura_numero, recepcion, recepcion_comentario, recepcion_at, proveedor:organizaciones!ordenes_proveedor_id_fkey(razon_social), items:orden_items({_ITEM_PRODUCTO}, id, producto_maestro_id, precio_unitario_snapshot, cantidad_solicitada, cantidad_aceptada, cantidad_no_aceptada, estado_item, producto_sustituto_id, oferta_sustituto_id), eventos:orden_eventos(tipo, created_at)"
+_PEDIDO_SELECT = f"id, codigo, estado, total, proveedor_id, proveedor_alias, created_at, factura_numero, recepcion, recepcion_comentario, recepcion_at, sede_nombre, sede_direccion, proveedor:organizaciones!ordenes_proveedor_id_fkey(razon_social), items:orden_items({_ITEM_PRODUCTO}, id, producto_maestro_id, precio_unitario_snapshot, cantidad_solicitada, cantidad_aceptada, cantidad_no_aceptada, estado_item, producto_sustituto_id, oferta_sustituto_id), eventos:orden_eventos(tipo, created_at)"
 
 # Sal del alias anónimo. No es un secreto criptográfico: solo garantiza que el
 # alias no sea derivable del id por un tercero casual.
@@ -295,12 +295,15 @@ def crear_pedido(
 
     try:
         res = db.rpc(
-            "crear_pedido",
+            "crear_pedido_en_sede",
             {
                 "p_farmacia_id": org_id,
                 "p_actor": user_id,
                 "p_items": [i.model_dump() for i in payload.items],
                 "p_notas": payload.notas,
+                # NULL = la sede principal. La RPC verifica que la sede sea de
+                # ESTA farmacia y este activa, antes de reservar stock.
+                "p_sede_id": payload.sede_id,
             },
         ).execute()
     except APIError as exc:
@@ -310,6 +313,9 @@ def crear_pedido(
             for e in ("oferta_no_disponible", "stock_insuficiente", "cantidad_invalida", "pedido_vacio")
         ):
             raise HTTPException(status.HTTP_400_BAD_REQUEST, msg) from exc
+        # Sede ajena, apagada o un id que no es un uuid: para esta farmacia no existe.
+        if "sede_no_disponible" in msg or "invalid input syntax for type uuid" in msg:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "sede_no_disponible") from exc
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "no_se_pudo_crear_pedido") from exc
 
     # Transparencia post-pedido: con las órdenes ya creadas, la pantalla de
@@ -335,7 +341,10 @@ def crear_pedido(
         for o in (res.data or [])
     ]
     total = sum(c.subtotal for c in creadas)
-    return ApiResponse(data=PedidoCreadoResult(ordenes=creadas, total=round(total, 2)))
+    sede_nombre = next((o.get("sede_nombre") for o in (res.data or [])), None)
+    return ApiResponse(
+        data=PedidoCreadoResult(ordenes=creadas, total=round(total, 2), sede_nombre=sede_nombre)
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -409,6 +418,8 @@ def _a_pedido(row: dict) -> PedidoFarmacia:
         recepcion=row.get("recepcion"),
         recepcion_comentario=row.get("recepcion_comentario"),
         recepcion_at=row.get("recepcion_at"),
+        sede_nombre=row.get("sede_nombre"),
+        sede_direccion=row.get("sede_direccion"),
         items=items,
         eventos=eventos,
     )

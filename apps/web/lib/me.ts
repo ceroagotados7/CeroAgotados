@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { api } from "@/lib/api";
+import { clearSedes } from "@/lib/sedes";
 import type { Me } from "@/lib/types";
 
 // Cache a nivel de módulo: /me se pide una vez por sesión y se reusa en las
@@ -16,6 +17,8 @@ export function fetchMe(): Promise<Me> {
 
 export function clearMe(): void {
   cache = null;
+  // Cambió la sesión: las sedes cacheadas eran de la cuenta anterior.
+  clearSedes();
 }
 
 /** Hook para obtener la organización/perfil del proveedor actual. */

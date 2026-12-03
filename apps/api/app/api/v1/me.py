@@ -50,4 +50,10 @@ def actualizar_organizacion(
     ).data
     if not fila:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "no_se_pudo_actualizar")
+    # La dirección de una farmacia ES la de su sede principal (migración 26):
+    # se cambian juntas, o un pedido a la principal saldría a la dirección vieja.
+    if org.get("tipo") == "farmacia":
+        db.table("sedes").update({"direccion": direccion[:300]}).eq("organizacion_id", org["id"]).eq(
+            "es_principal", True
+        ).execute()
     return ApiResponse(data=Organizacion(**{**org, "direccion": direccion[:300]}))

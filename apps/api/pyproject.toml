@@ -12,6 +12,9 @@ dependencies = [
     # Zonas horarias IANA para ZoneInfo("America/Bogota") — el alias rotativo
     # del proveedor rota a medianoche de Bogotá; imprescindible en Windows.
     "tzdata>=2024.1",
+    # Envío de correos de la plataforma por la API de Resend (app/correo.py).
+    # Ya venía como dependencia de supabase; aquí queda explícito.
+    "httpx>=0.27.0",
 ]
 
 [project.optional-dependencies]

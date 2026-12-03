@@ -53,6 +53,10 @@ class Orden(BaseModel):
     recepcion: str | None = None
     recepcion_comentario: str | None = None
     recepcion_at: str | None = None
+    # Sede de la farmacia a la que se entrega: copia tomada al crear la orden.
+    # Si viene, la direccion de entrega es ESTA, no la de la organizacion.
+    sede_nombre: str | None = None
+    sede_direccion: str | None = None
     farmacia: OrgRef | None = None
     items: list[OrdenItem] = []
     eventos: list[OrdenEvento] = []

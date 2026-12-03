@@ -19,6 +19,18 @@ export type ProductoMaestro = {
   condicion_venta?: string | null;
 };
 
+/** Sede de una farmacia: una de las droguerías del mismo dueño. */
+export type Sede = {
+  id: string;
+  /** Nombre comercial: como el dueño llama a esa droguería. */
+  nombre: string;
+  /** A dónde despacha el proveedor. */
+  direccion?: string | null;
+  ciudad?: string | null;
+  es_principal: boolean;
+  activo: boolean;
+};
+
 /** Chip de la búsqueda: el principio activo solo o una de sus combinaciones. */
 export type Combinacion = {
   clave: string;
@@ -105,6 +117,10 @@ export type Orden = {
   recepcion?: Recepcion | null;
   recepcion_comentario?: string | null;
   recepcion_at?: string | null;
+  /** Sede de la farmacia a la que se entrega (copia tomada al crear la
+   *  orden). Si viene, la dirección de entrega es esta, no la de `farmacia`. */
+  sede_nombre?: string | null;
+  sede_direccion?: string | null;
   /** Derivadas en la API (no están en la BD). `total` es lo despachado y
    *  facturado —base de la comisión, no baja con devoluciones—; `total_a_pagar`
    *  es lo que la farmacia paga de verdad. */
@@ -220,6 +236,8 @@ export type OrdenCreada = {
 export type PedidoCreadoResult = {
   ordenes: OrdenCreada[];
   total: number;
+  /** Sede a la que quedó dirigido el pedido. */
+  sede_nombre?: string | null;
 };
 
 export type PedidoFarmacia = {
@@ -237,6 +255,9 @@ export type PedidoFarmacia = {
   recepcion?: Recepcion | null;
   recepcion_comentario?: string | null;
   recepcion_at?: string | null;
+  /** Sede para la que se hizo el pedido (copia tomada al crearlo). */
+  sede_nombre?: string | null;
+  sede_direccion?: string | null;
   /** Ver Orden: `total` es lo facturado, `total_a_pagar` lo que se paga tras
    *  descontar las cajas devueltas. */
   valor_no_aceptado: number;
@@ -299,6 +320,37 @@ export type AdminResumen = {
   proveedores_en_revision: number;
   farmacias_en_revision?: number;
   solicitudes_pendientes: number;
+  /** Productos que las farmacias pidieron y nadie ha tomado todavía. */
+  solicitudes_producto_pendientes?: number;
+};
+
+/* ------------------------------------------------------------------ */
+/* Productos solicitados por las farmacias (los que nadie oferta).     */
+/* ------------------------------------------------------------------ */
+
+export type EstadoSolicitud = "pendiente" | "en_busqueda" | "conseguido" | "no_disponible";
+
+export type SolicitudProducto = {
+  id: string;
+  producto: string;
+  cantidad: number;
+  nota?: string | null;
+  estado: EstadoSolicitud;
+  /** Lo que el equipo le responde a la farmacia al resolverla. */
+  respuesta?: string | null;
+  created_at: string;
+  atendido_at?: string | null;
+};
+
+/** La misma, vista por el equipo: con quién la pidió. */
+export type SolicitudProductoAdmin = SolicitudProducto & {
+  farmacia: string;
+  ciudad?: string | null;
+};
+
+export type SolicitudesProductoAdminResult = {
+  solicitudes: SolicitudProductoAdmin[];
+  conteos: Record<EstadoSolicitud, number>;
 };
 
 /* ------------------------------------------------------------------ */
@@ -344,6 +396,8 @@ export type FarmaciaAdminItem = {
   motivo_decision?: string | null;
   created_at: string;
   pedidos: number;
+  /** Nombres de sus sedes activas, la principal primero. */
+  sedes?: string[];
 };
 
 export type FarmaciasAdminResult = {

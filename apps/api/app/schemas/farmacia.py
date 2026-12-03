@@ -48,6 +48,9 @@ class PedidoItemIn(BaseModel):
 class PedidoCreate(BaseModel):
     items: Annotated[list[PedidoItemIn], Field(min_length=1)]
     notas: str | None = None
+    # Sede de la farmacia para la que es el pedido. Sin ella va a la principal
+    # (lo normal: la mayoria de las farmacias tiene una sola drogueria).
+    sede_id: str | None = None
 
 
 class OrdenCreada(BaseModel):
@@ -67,6 +70,8 @@ class OrdenCreada(BaseModel):
 class PedidoCreadoResult(BaseModel):
     ordenes: list[OrdenCreada]
     total: float
+    # A que sede quedo dirigido el pedido (para la pantalla de confirmacion).
+    sede_nombre: str | None = None
 
 
 class PedidoFarmacia(BaseModel):
@@ -92,6 +97,10 @@ class PedidoFarmacia(BaseModel):
     recepcion: str | None = None
     recepcion_comentario: str | None = None
     recepcion_at: str | None = None
+    # Sede a la que va el pedido: copia tomada al crearlo (no cambia si la
+    # sede se renombra despues). Nulas en pedidos anteriores a las sedes.
+    sede_nombre: str | None = None
+    sede_direccion: str | None = None
     items: list[OrdenItem] = []
     eventos: list[OrdenEvento] = []
     # Derivadas, no están en la BD (ver app/dinero.py). `total` es lo que el

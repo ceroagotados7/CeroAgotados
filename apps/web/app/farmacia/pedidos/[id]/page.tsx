@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, CheckCheck, PackageCheck, ReceiptText, Search, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCheck, MapPin, PackageCheck, ReceiptText, Search, XCircle } from "lucide-react";
 import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
 
@@ -13,6 +13,7 @@ import { api, ApiCallError } from "@/lib/api";
 import { cajas, faltantesDeOrden } from "@/lib/faltantes";
 import { cop, etiquetaOrden, hace, iniciales, miles } from "@/lib/format";
 import { tituloProducto } from "@/lib/producto";
+import { useSedes } from "@/lib/sedes";
 import type { PedidoFarmacia } from "@/lib/types";
 
 const ESTADO_ITEM_LABEL: Record<string, string> = {
@@ -25,6 +26,7 @@ const ESTADO_ITEM_LABEL: Record<string, string> = {
 export default function PedidoDetallePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const [pedido, setPedido] = useState<PedidoFarmacia | null>(null);
+  const { varias } = useSedes();
   const [busy, setBusy] = useState(false);
   const [abierto, setAbierto] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -116,6 +118,15 @@ export default function PedidoDetallePage({ params }: { params: Promise<{ id: st
             <p className="mt-0.5 text-[12px] text-muted">
               {pedido.proveedor_nombre && `${pedido.proveedor_alias} · `}Creado {hace(pedido.created_at)}
             </p>
+            {/* Con varias droguerías, a cuál se entrega este pedido. */}
+            {varias && pedido.sede_nombre && (
+              <p className="mt-0.5 flex items-start gap-1 text-[12px] font-semibold text-teal-700">
+                <MapPin size={12} className="mt-0.5 flex-none" />
+                <span className="min-w-0 break-words">
+                  {[pedido.sede_nombre, pedido.sede_direccion].filter(Boolean).join(" · ")}
+                </span>
+              </p>
+            )}
           </div>
           <Badge tone={etiquetaOrden(pedido.estado, pedido.recepcion).tone} className="flex-none">
             {etiquetaOrden(pedido.estado, pedido.recepcion).label}

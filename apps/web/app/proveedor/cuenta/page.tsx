@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { FilaCambiarContrasena } from "@/components/cambiar-contrasena";
 import { AppBar } from "@/components/shell";
 import { Avatar, Badge, Button, Card, Spinner } from "@/components/ui";
 import { iniciales } from "@/lib/format";
@@ -78,6 +79,7 @@ export default function CuentaPage() {
             <Card className="mb-6 divide-y divide-line">
               <InfoRow icon={<User size={17} />} label="Nombre" value={me.perfil.nombre || "—"} />
               <InfoRow icon={<Mail size={17} />} label="Correo" value={email || "—"} />
+              <FilaCambiarContrasena href="/proveedor/cuenta/contrasena" />
             </Card>
 
             <Button variant="outline" size="md" block className="text-danger" disabled={saliendo} onClick={cerrarSesion}>

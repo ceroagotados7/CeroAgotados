@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, History, Layers, Pill, ShoppingCart } from "lucide-react";
+import { ArrowRight, History, Layers, PackageSearch, Pill, ShoppingCart } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
@@ -8,6 +8,7 @@ import { BannerVerificacion } from "@/components/banner-verificacion";
 import { ChipsCombinaciones } from "@/components/chips-combinaciones";
 import { IdentidadProducto } from "@/components/producto-identidad";
 import { ScrollInfinito } from "@/components/scroll-infinito";
+import { SelectorSede } from "@/components/selector-sede";
 import { AppBar } from "@/components/shell";
 import { Card, Chip, EmptyState, SearchBar, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -16,6 +17,7 @@ import { paramsDeCombinacion } from "@/lib/combinaciones";
 import { cop } from "@/lib/format";
 import { tituloProducto } from "@/lib/producto";
 import { useMe } from "@/lib/me";
+import { useSedes } from "@/lib/sedes";
 import type { Combinacion, PedidoFarmacia, ProductoBusqueda } from "@/lib/types";
 
 type Recompra = { producto_id: string; nombre: string; veces: number };
@@ -25,6 +27,7 @@ const PAGINA = 30;
 export default function BuscarPage() {
   const me = useMe();
   const cart = useCart();
+  const sedesUso = useSedes();
   const [q, setQ] = useState("");
   const [categoria, setCategoria] = useState<string | null>(null);
   const [productos, setProductos] = useState<ProductoBusqueda[] | null>(null);
@@ -162,6 +165,10 @@ export default function BuscarPage() {
         {/* Estado de verificación: sin aprobación no se puede comprar. */}
         <BannerVerificacion rol="farmacia" />
 
+        {/* El dueño de varias droguerías elige para cuál compra (cada sede
+            tiene su carrito). Con una sola sede esto no pinta nada. */}
+        <SelectorSede uso={sedesUso} className="mb-3" />
+
         <SearchBar value={q} onChange={setQ} placeholder="Buscar medicamento…" className="mb-3" />
 
         {/* Pedido en curso (f1): atajo al carrito. */}
@@ -229,19 +236,34 @@ export default function BuscarPage() {
         {!productos ? (
           <Spinner />
         ) : visibles.length === 0 ? (
-          <EmptyState
-            icon={<Pill size={32} />}
-            title={
-              buscando || categoria
-                ? "Sin resultados"
-                : "Aún no hay medicamentos disponibles"
-            }
-            hint={
-              buscando || categoria
-                ? "Prueba con otro nombre, principio activo o categoría."
-                : "Los proveedores aprobados están cargando sus catálogos. Vuelve pronto."
-            }
-          />
+          <>
+            <EmptyState
+              icon={<Pill size={32} />}
+              title={
+                buscando || categoria
+                  ? "Sin resultados"
+                  : "Aún no hay medicamentos disponibles"
+              }
+              hint={
+                buscando || categoria
+                  ? "Prueba con otro nombre, principio activo o categoría."
+                  : "Los proveedores aprobados están cargando sus catálogos. Vuelve pronto."
+              }
+            />
+            {/* Sin resultados no es un callejón sin salida: se puede pedir y el
+                equipo lo busca (pedido del equipo, bitácora 2026-09-06). */}
+            <Link
+              href={
+                buscando
+                  ? `/farmacia/solicitudes?producto=${encodeURIComponent(q.trim())}`
+                  : "/farmacia/solicitudes"
+              }
+              className="-mt-6 flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-[14px] font-semibold text-white"
+            >
+              <PackageSearch size={17} />
+              {buscando ? "Solicitar este producto" : "Solicitar un producto"}
+            </Link>
+          </>
         ) : (
           <div className="space-y-2.5">
             {visibles.map((p) => {
@@ -300,6 +322,27 @@ export default function BuscarPage() {
                   setPagina((n) => n + 1);
                 }}
               />
+            )}
+
+            {/* Acceso fijo, al final de la lista: lo que no esté aquí, se pide. */}
+            {!hayMas && (
+              <Link
+                href={
+                  buscando
+                    ? `/farmacia/solicitudes?producto=${encodeURIComponent(q.trim())}`
+                    : "/farmacia/solicitudes"
+                }
+                className="flex items-center gap-3 rounded-2xl border border-dashed border-primary-100 bg-primary-50/40 p-3.5"
+              >
+                <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-white text-primary-700">
+                  <PackageSearch size={19} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13.5px] font-semibold leading-tight">¿No encuentras un producto?</p>
+                  <p className="mt-0.5 text-[12px] text-muted">Solicítalo y lo buscamos por ti.</p>
+                </div>
+                <ArrowRight size={16} className="flex-none text-primary" />
+              </Link>
             )}
           </div>
         )}

@@ -10,6 +10,7 @@ import { BackBar } from "@/components/shell";
 import { Avatar, Badge, Button, Card, IconButton, Spinner } from "@/components/ui";
 import { api, ApiCallError } from "@/lib/api";
 import { InputMiles } from "@/components/input-miles";
+import { entregaDeOrden } from "@/lib/entrega";
 import { facturaValida, normalizarFactura } from "@/lib/factura";
 import { cop, etiquetaOrden, fechaHora, hace, iniciales, miles } from "@/lib/format";
 import { tituloProducto } from "@/lib/producto";
@@ -87,6 +88,8 @@ export default function OrdenDetallePage({ params }: { params: Promise<{ id: str
 
   if (error && !orden) return <p className="px-5 pt-4 text-danger">{error}</p>;
   if (!orden) return <Spinner />;
+
+  const entrega = entregaDeOrden(orden);
 
   async function confirmar(rechazarTodo: boolean) {
     setBusy(true);
@@ -181,9 +184,13 @@ export default function OrdenDetallePage({ params }: { params: Promise<{ id: str
             <p className="mt-1 truncate text-[12px] text-muted">
               {[orden.farmacia?.ciudad, orden.farmacia?.nit && `NIT ${orden.farmacia.nit}`].filter(Boolean).join(" · ")}
             </p>
-            {orden.farmacia?.direccion && (
-              <p className="mt-0.5 flex items-center gap-1 truncate text-[12px] font-semibold text-teal-700">
-                <MapPin size={12} className="flex-none" /> {orden.farmacia.direccion}
+            {/* A dónde se entrega: la sede que eligió la farmacia al pedir. */}
+            {(entrega.sede || entrega.direccion) && (
+              <p className="mt-0.5 flex items-start gap-1 text-[12px] font-semibold text-teal-700">
+                <MapPin size={12} className="mt-0.5 flex-none" />
+                <span className="min-w-0 break-words">
+                  {[entrega.sede && `Sede ${entrega.sede}`, entrega.direccion].filter(Boolean).join(" · ")}
+                </span>
               </p>
             )}
           </div>

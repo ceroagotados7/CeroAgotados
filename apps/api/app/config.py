@@ -31,6 +31,22 @@ class Settings(BaseSettings):
 
     environment: str = "local"
 
+    # Verificación de correo al registrarse (decisión 2026-12-02): la cuenta
+    # nueva no entra hasta abrir el enlace que le llega al correo. Encendida en
+    # la nube (VERIFICAR_CORREO=true); apagada en local y en las pruebas, donde
+    # los correos son inventados y escribirles dañaría la reputación del dominio.
+    verificar_correo: bool = False
+
+    # Correos de la plataforma (avisos de solicitudes). Los de autenticación
+    # —confirmar cuenta, recuperar contraseña— los envía Supabase por SMTP.
+    # Sin llave no se envía nada y la operación sigue: el correo es un aviso,
+    # nunca la fuente de verdad.
+    resend_api_key: str = ""
+    correo_remitente: str = "Cero Agotados <no-reply@ceroagotados.com>"
+    correo_equipo: str = "ceroagotados7@gmail.com"
+    # Para los enlaces dentro de los correos.
+    web_url: str = "https://www.ceroagotados.com"
+
     # Comisión de plataforma (a3-ganancias). Simulada mientras el CEO decide
     # el modelo de monetización definitivo; el mockup usa 6%.
     comision_pct: float = 0.06

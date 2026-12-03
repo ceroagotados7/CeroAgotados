@@ -188,8 +188,12 @@ function OrgCard({
   const [motivo, setMotivo] = useState("");
   const [error, setError] = useState<string | null>(null);
   const estado = org.estado_verificacion;
+  // Farmacias: pedidos y, si el dueño tiene varias droguerías, cuántas sedes.
+  const sedes = "sedes" in org ? (org.sedes ?? []) : [];
   const actividad =
-    "medicamentos" in org ? `${miles(org.medicamentos)} medicamentos` : `${miles(org.pedidos)} pedidos`;
+    "medicamentos" in org
+      ? `${miles(org.medicamentos)} medicamentos`
+      : `${miles(org.pedidos)} pedidos${sedes.length > 1 ? ` · ${sedes.length} sedes` : ""}`;
 
   async function decidir(accion: EstadoVerificacion, conMotivo?: string) {
     setAccionando(true);

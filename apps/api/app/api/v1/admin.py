@@ -147,11 +147,18 @@ def admin_resumen(admin: AdminUserId, db: SupabaseDep) -> ApiResponse[AdminResum
         .eq("estado", "pendiente")
         .execute()
     )
+    sol_producto = (
+        db.table("solicitudes_producto")
+        .select("id", count="exact")
+        .eq("estado", "pendiente")
+        .execute()
+    )
     return ApiResponse(
         data=AdminResumen(
             proveedores_en_revision=res.count or 0,
             farmacias_en_revision=farm.count or 0,
             solicitudes_pendientes=sol.count or 0,
+            solicitudes_producto_pendientes=sol_producto.count or 0,
         )
     )
 
@@ -361,11 +368,25 @@ def admin_farmacias(admin: AdminUserId, db: SupabaseDep) -> ApiResponse[Farmacia
     for o in ordenes:
         n_pedidos[o["farmacia_id"]] = n_pedidos.get(o["farmacia_id"], 0) + 1
 
+    # Sedes activas por farmacia (el dueño las crea sin aprobación: aquí el
+    # equipo ve cuántas droguerías tiene cada cliente).
+    sedes_filas = (
+        db.table("sedes")
+        .select("organizacion_id, nombre, es_principal")
+        .eq("activo", True)
+        .execute()
+    ).data or []
+    sedes: dict[str, list[str]] = {}
+    for s in sorted(sedes_filas, key=lambda s: (not s["es_principal"], s["nombre"].lower())):
+        sedes.setdefault(s["organizacion_id"], []).append(s["nombre"])
+
     conteos: dict[str, int] = {"en_revision": 0, "aprobado": 0, "rechazado": 0, "suspendido": 0}
     filas = []
     for o in orgs:
         conteos[o["estado_verificacion"]] = conteos.get(o["estado_verificacion"], 0) + 1
-        filas.append(FarmaciaAdminItem(**o, pedidos=n_pedidos.get(o["id"], 0)))
+        filas.append(
+            FarmaciaAdminItem(**o, pedidos=n_pedidos.get(o["id"], 0), sedes=sedes.get(o["id"], []))
+        )
     return ApiResponse(data=FarmaciasAdminResult(farmacias=filas, conteos=conteos))
 
 

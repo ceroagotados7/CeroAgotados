@@ -8,6 +8,7 @@ import { OrdenImprimible } from "@/components/orden-imprimible";
 import { AppBar } from "@/components/shell";
 import { Avatar, Badge, Button, Card, CardFlat, Chip, EmptyState, IconButton, Spinner } from "@/components/ui";
 import { api, ApiCallError } from "@/lib/api";
+import { entregaDeOrden } from "@/lib/entrega";
 import { cop, etiquetaOrden, hace, iniciales, miles } from "@/lib/format";
 import { identidadProducto } from "@/lib/producto";
 import type { ItemDecision, Orden } from "@/lib/types";
@@ -175,6 +176,10 @@ function OrdenPendiente({
             <p className="truncate text-[14px] font-semibold leading-none">{orden.farmacia?.razon_social ?? "Farmacia"}</p>
             <p className="mt-1 text-[11.5px] text-muted">
               #{orden.codigo} · {hace(orden.created_at)}
+              {/* Varias órdenes de la misma farmacia pueden ir a sedes distintas. */}
+              {entregaDeOrden(orden).sede && (
+                <span className="font-semibold text-teal-700"> · Sede {entregaDeOrden(orden).sede}</span>
+              )}
             </p>
           </div>
         </Link>
@@ -265,6 +270,10 @@ function CompactOrden({ orden, index }: { orden: Orden; index: number }) {
               <p className="text-[14px] font-semibold leading-none">{orden.farmacia?.razon_social ?? "Farmacia"}</p>
               <p className="mt-1 text-[11.5px] text-muted">
                 #{orden.codigo} · {hace(orden.created_at)}
+              {/* Varias órdenes de la misma farmacia pueden ir a sedes distintas. */}
+              {entregaDeOrden(orden).sede && (
+                <span className="font-semibold text-teal-700"> · Sede {entregaDeOrden(orden).sede}</span>
+              )}
               </p>
             </div>
           </div>

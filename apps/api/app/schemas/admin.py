@@ -111,6 +111,9 @@ class FarmaciaAdminItem(BaseModel):
     motivo_decision: str | None = None
     created_at: str
     pedidos: int  # órdenes creadas por la farmacia (actividad)
+    # Nombres de sus sedes activas, la principal primero. Una farmacia con una
+    # sola droguería trae una sola (se llama como la razón social).
+    sedes: list[str] = []
 
 
 class FarmaciasAdminResult(BaseModel):
@@ -124,6 +127,8 @@ class AdminResumen(BaseModel):
     proveedores_en_revision: int
     farmacias_en_revision: int = 0
     solicitudes_pendientes: int = 0
+    # Productos que las farmacias pidieron y nadie ha tomado todavía.
+    solicitudes_producto_pendientes: int = 0
 
 
 class SolicitudMaestroAdmin(BaseModel):

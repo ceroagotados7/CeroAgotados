@@ -4,6 +4,7 @@ import { LogOut, Mail, ShieldCheck, User } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { FilaCambiarContrasena } from "@/components/cambiar-contrasena";
 import { AppBar } from "@/components/shell";
 import { Avatar, Badge, Button, Card } from "@/components/ui";
 import { iniciales } from "@/lib/format";
@@ -66,6 +67,7 @@ export default function CuentaAdminPage() {
               <p className="mt-1 truncate text-[14px] font-semibold">{email || "—"}</p>
             </div>
           </div>
+          <FilaCambiarContrasena href="/admin/cuenta/contrasena" />
         </Card>
 
         <Button variant="outline" size="md" block className="text-danger" disabled={saliendo} onClick={cerrarSesion}>

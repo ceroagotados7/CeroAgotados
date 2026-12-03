@@ -4,6 +4,7 @@ import { ArrowRight, CheckCircle2, Plus, ShoppingCart, Trash2 } from "lucide-rea
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
+import { SelectorSede } from "@/components/selector-sede";
 import { AppBar } from "@/components/shell";
 import { Avatar, Button, Card, EmptyState } from "@/components/ui";
 import { InputMiles } from "@/components/input-miles";
@@ -12,11 +13,13 @@ import { api, ApiCallError } from "@/lib/api";
 import { cartTotal, clearCart, removeFromCart, setCantidad, useCart, type CartItem } from "@/lib/cart";
 import { cop, iniciales, miles } from "@/lib/format";
 import { useMe } from "@/lib/me";
+import { useSedes } from "@/lib/sedes";
 import type { PedidoCreadoResult } from "@/lib/types";
 
 export default function PedidoPage() {
   const cart = useCart();
   const me = useMe();
+  const sedesUso = useSedes();
   // Regla dura: una farmacia sin aprobar navega y compara, pero NO compra.
   const aprobada = !me || me.organizacion?.estado_verificacion === "aprobado";
   const [enviando, setEnviando] = useState(false);
@@ -38,6 +41,9 @@ export default function PedidoPage() {
     try {
       const res = await api.post<PedidoCreadoResult>("/farmacia/pedido", {
         items: cart.map((i) => ({ oferta_id: i.oferta_id, cantidad: i.cantidad })),
+        // La sede para la que se armó este carrito. Sin ella (aún cargando),
+        // la API lo dirige a la sede principal.
+        sede_id: sedesUso.activa?.id ?? null,
       });
       clearCart();
       setCreado(res);
@@ -49,7 +55,9 @@ export default function PedidoPage() {
             ? "Alguna opción ya no está disponible. Quítala y vuelve a buscarla."
             : e instanceof ApiCallError && e.message.includes("farmacia_no_aprobada")
               ? "Tu cuenta aún no está aprobada: podrás enviar pedidos cuando el equipo la verifique."
-              : "No se pudo enviar el pedido. Inténtalo de nuevo.";
+              : e instanceof ApiCallError && e.message.includes("sede_no_disponible")
+                ? "Esa sede ya no está disponible. Elige otra e inténtalo de nuevo."
+                : "No se pudo enviar el pedido. Inténtalo de nuevo.";
       setError(msg);
       setEnviando(false);
     }
@@ -71,6 +79,9 @@ export default function PedidoPage() {
             <p className="text-[13px] text-muted">
               Se generó {creado.ordenes.length} orden{creado.ordenes.length !== 1 && "es"} — una por proveedor.
             </p>
+            {sedesUso.varias && creado.sede_nombre && (
+              <p className="text-[13px] font-semibold text-teal-700">Para la sede {creado.sede_nombre}</p>
+            )}
           </div>
           <div className="space-y-2.5">
             {creado.ordenes.map((o) => (
@@ -116,6 +127,9 @@ export default function PedidoPage() {
       </AppBar>
 
       <div className="px-5 pb-40 pt-1">
+        {/* Para cuál droguería es: se confirma antes de enviar. Va fuera del
+            carrito vacío porque el de OTRA sede puede tener productos. */}
+        <SelectorSede uso={sedesUso} className="mb-3" conDireccion />
         {cart.length === 0 ? (
           <EmptyState
             icon={<ShoppingCart size={32} />}

@@ -9,6 +9,7 @@ import { Avatar, Badge, Card, Chip, EmptyState, Spinner } from "@/components/ui"
 import { api } from "@/lib/api";
 import { faltantesDeOrden } from "@/lib/faltantes";
 import { cop, etiquetaOrden, hace, iniciales, miles } from "@/lib/format";
+import { useSedes } from "@/lib/sedes";
 import type { PedidoFarmacia } from "@/lib/types";
 
 type Filtro = "activos" | "entregados" | "todos";
@@ -17,6 +18,7 @@ const ACTIVOS = new Set(["pendiente", "aceptada_parcial", "aceptada_total", "des
 
 export default function MisPedidosPage() {
   const [pedidos, setPedidos] = useState<PedidoFarmacia[] | null>(null);
+  const { varias } = useSedes();
   const [filtro, setFiltro] = useState<Filtro>("activos");
 
   useEffect(() => {
@@ -102,7 +104,13 @@ export default function MisPedidosPage() {
                           {p.proveedor_nombre ?? p.proveedor_alias}{" "}
                           <span className="font-normal text-muted">· #{p.codigo}</span>
                         </p>
-                        <p className="mt-0.5 text-[12px] text-muted">{hace(p.created_at)}</p>
+                        <p className="mt-0.5 truncate text-[12px] text-muted">
+                          {hace(p.created_at)}
+                          {/* Con varias droguerías, para cuál fue el pedido. */}
+                          {varias && p.sede_nombre && (
+                            <span className="font-semibold text-teal-700"> · {p.sede_nombre}</span>
+                          )}
+                        </p>
                       </div>
                       <Badge tone={etiquetaOrden(p.estado, p.recepcion).tone} className="flex-none">
                         {etiquetaOrden(p.estado, p.recepcion).label}

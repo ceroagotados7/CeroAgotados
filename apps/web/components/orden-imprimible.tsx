@@ -1,5 +1,6 @@
 "use client";
 
+import { entregaDeOrden } from "@/lib/entrega";
 import { cop, fechaHora, miles } from "@/lib/format";
 import { valorizarOrden } from "@/lib/imprimible";
 import type { Orden } from "@/lib/types";
@@ -48,6 +49,8 @@ export function OrdenImprimible({ orden }: { orden: Orden }) {
   // aceptado (lo que se factura). Regla en lib/imprimible (testeada).
   const { gestionada, filas, total } = valorizarOrden(orden);
   const cajas = filas.reduce((acc, f) => acc + f.cantidad, 0);
+  // La sede que eligió la farmacia al pedir manda sobre la dirección general.
+  const entrega = entregaDeOrden(orden);
   return (
     <div className="orden-print" aria-hidden>
       <style>{`
@@ -91,7 +94,8 @@ export function OrdenImprimible({ orden }: { orden: Orden }) {
         <b>{orden.farmacia?.razon_social ?? "—"}</b>
         {orden.farmacia?.ciudad ? ` · ${orden.farmacia.ciudad}` : ""}
         {orden.farmacia?.nit ? ` · NIT ${orden.farmacia.nit}` : ""}
-        {orden.farmacia?.direccion ? ` · Entregar en: ${orden.farmacia.direccion}` : ""}
+        {entrega.sede ? ` · Sede: ${entrega.sede}` : ""}
+        {entrega.direccion ? ` · Entregar en: ${entrega.direccion}` : ""}
       </p>
       <p className="cab">
         Recibido: {fechaHora(orden.created_at)}
